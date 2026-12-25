@@ -17,7 +17,7 @@ concurrency:
 jobs:
   publish-signaling:
     if: github.repository == 'ignition-is-go/PixelStreamingInfrastructure'
-    runs-on: {group: ci-trusted-linux-persistent, labels: [self-hosted, Linux, X64, ram-ge-16g, disk-ge-100g]}
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
