@@ -1,0 +1,61 @@
+name: Publish signalling container image to GHCR
+
+on:
+  push:
+    branches:
+      - 'UE5.8'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: publish-signaling-ghcr
+  cancel-in-progress: false
+
+jobs:
+  publish-signaling:
+    if: github.repository == 'ignition-is-go/PixelStreamingInfrastructure'
+    runs-on: {group: ci-trusted-linux-persistent, labels: [self-hosted, Linux, X64, ram-ge-16g, disk-ge-100g]}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/ignition-is-go/pixel-streaming-signaling
+          tags: |
+            type=raw,value=ue5.8
+            type=sha,format=short
+            type=raw,value=latest,enable=${{ github.ref_name == 'UE5.8' }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/ignition-is-go/PixelStreamingInfrastructure
+
+      - name: Build and push container image
+        id: build-push
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: SignallingWebServer/Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+      - name: Verify published image
+        run: |
+          IMAGE="ghcr.io/ignition-is-go/pixel-streaming-signaling@${{ steps.build-push.outputs.digest }}"
+          docker pull "$IMAGE"
+          docker run --rm --network=none "$IMAGE" -- --stream_inventory_port 8774 --stream_inventory_address 0.0.0.0 --help | grep -q -- '--stream_inventory_port'
